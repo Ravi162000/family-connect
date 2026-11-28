@@ -1305,13 +1305,43 @@ async function deleteChatMsg(id) {
 
 // ================= WEBRTC WI-FI VOICE & VIDEO CALL (v1.4 FIXED) =================
 const RTC_CONFIG = {
+  bundlePolicy: 'max-bundle',
+  rtcpMuxPolicy: 'require',
+  iceCandidatePoolSize: 4,
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun2.l.google.com:19302' },
     { urls: 'stun:stun.cloudflare.com:3478' }
   ]
 };
+
+// Tune WebRTC senders/receivers for ultra-low latency (WhatsApp-like real-time, zero buffer lag!)
+function tunePeerForLowLatency(peer) {
+  try {
+    peer.getSenders().forEach(sender => {
+      if (!sender.track) return;
+      const params = sender.getParameters();
+      if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+      if (sender.track.kind === 'video') {
+        params.encodings[0].maxBitrate = 260000; // 260 kbps -> crisp mobile video, zero encoder lag
+        params.encodings[0].maxFramerate = 15;
+        params.degradationPreference = 'maintain-framerate';
+      } else if (sender.track.kind === 'audio') {
+        params.encodings[0].maxBitrate = 32000; // 32 kbps Opus -> instant voice
+      }
+      sender.setParameters(params).catch(() => {});
+    });
+  } catch (e) {}
+}
+
+function tuneTrackLowLatency(event) {
+  try {
+    if (event.receiver) {
+      if ('playoutDelayHint' in event.receiver) event.receiver.playoutDelayHint = 0.05;
+      if ('jitterBufferTarget' in event.receiver) event.receiver.jitterBufferTarget = 50;
+    }
+  } catch (e) {}
+}
 let addedCandidateKeys = new Set();
 
 function ensureMediaPermReady() {
@@ -1369,10 +1399,11 @@ async function startWebRtcCall(calleeId, calleeName, type) {
   try {
     isSpeakerOn = true;
     if (hasAndroid && AndroidBridge.setCallAudioMode) AndroidBridge.setCallAudioMode(true, true);
-    localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: type === 'video' ? { facingMode: 'user', width: { ideal: 480, max: 640 }, height: { ideal: 640, max: 720 }, frameRate: { ideal: 20, max: 24 } } : false });
+    localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: type === 'video' ? { facingMode: 'user', width: { ideal: 320, max: 360 }, height: { ideal: 480, max: 480 }, frameRate: { ideal: 15, max: 18 } } : false });
     pc = new RTCPeerConnection(RTC_CONFIG);
     addedCandidateKeys = new Set();
     localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+    tunePeerForLowLatency(pc);
 
     const remoteVideo = document.getElementById('remoteVideo');
     const localVideo = document.getElementById('localVideo');
@@ -1393,6 +1424,7 @@ async function startWebRtcCall(calleeId, calleeName, type) {
     }
 
     pc.ontrack = (e) => {
+      tuneTrackLowLatency(e);
       remoteVideo.srcObject = e.streams[0];
       remoteVideo.muted = false;
       if (activeCallType === 'video') {
@@ -1479,7 +1511,7 @@ async function startGroupCall(type) {
     currentFacingMode = 'user';
     isCamOff = false;
     if (hasAndroid && AndroidBridge.setCallAudioMode) AndroidBridge.setCallAudioMode(true, true);
-    localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: type === 'video' ? { facingMode: 'user', width: { ideal: 480, max: 640 }, height: { ideal: 640, max: 720 }, frameRate: { ideal: 20, max: 24 } } : false });
+    localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: type === 'video' ? { facingMode: 'user', width: { ideal: 320, max: 360 }, height: { ideal: 480, max: 480 }, frameRate: { ideal: 15, max: 18 } } : false });
 
     currentCallId = 'gcall_' + Date.now();
     isCaller = true;
@@ -1568,7 +1600,8 @@ async function syncGroupMesh() {
       groupPeers[peerId] = peer;
       groupAppliedCand[peerId] = new Set();
       localStream.getTracks().forEach(t => peer.addTrack(t, localStream));
-      peer.ontrack = (e) => { addOrUpdateGroupTile(peerId, peerName, e.streams[0], false); };
+      tunePeerForLowLatency(peer);
+      peer.ontrack = (e) => { tuneTrackLowLatency(e); addOrUpdateGroupTile(peerId, peerName, e.streams[0], false); };
       peer.onicecandidate = async (e) => {
         if (!e.candidate || !currentCallId) return;
         const side = amInitiator ? 'candA' : 'candB';
@@ -1728,10 +1761,11 @@ async function acceptIncomingCall() {
     isSpeakerOn = true;
     if (hasAndroid && AndroidBridge.setCallAudioMode) AndroidBridge.setCallAudioMode(true, true);
     const isVideo = activeCallData.type === 'video';
-    localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: isVideo ? { facingMode: 'user', width: { ideal: 480, max: 640 }, height: { ideal: 640, max: 720 }, frameRate: { ideal: 20, max: 24 } } : false });
+    localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: isVideo ? { facingMode: 'user', width: { ideal: 320, max: 360 }, height: { ideal: 480, max: 480 }, frameRate: { ideal: 15, max: 18 } } : false });
     pc = new RTCPeerConnection(RTC_CONFIG);
     addedCandidateKeys = new Set();
     localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+    tunePeerForLowLatency(pc);
 
     const remoteVideo = document.getElementById('remoteVideo');
     const localVideo = document.getElementById('localVideo');
@@ -1752,6 +1786,7 @@ async function acceptIncomingCall() {
     }
 
     pc.ontrack = (e) => {
+      tuneTrackLowLatency(e);
       remoteVideo.srcObject = e.streams[0];
       remoteVideo.muted = false;
       if (activeCallType === 'video') {
@@ -1807,7 +1842,7 @@ function startFastCallPoll() {
       }
       handleCallSignaling();
     } catch (e) {}
-  }, 1500);
+  }, 2500);
 }
 
 function stopFastCallPoll() {
@@ -1851,7 +1886,7 @@ async function flipCamera() {
     await new Promise(r => setTimeout(r, 180));
 
     currentFacingMode = currentFacingMode === 'user' ? 'environment' : 'user';
-    const baseSpec = { width: { ideal: 480, max: 640 }, height: { ideal: 640, max: 720 }, frameRate: { ideal: 20, max: 24 } };
+    const baseSpec = { width: { ideal: 320, max: 360 }, height: { ideal: 480, max: 480 }, frameRate: { ideal: 15, max: 18 } };
 
     let newStream = null;
     try {
@@ -1876,7 +1911,7 @@ async function flipCamera() {
     const peersToUpdate = isGroupCall ? Object.values(groupPeers) : (pc ? [pc] : []);
     for (const p of peersToUpdate) {
       const sender = p.getSenders().find(s => (s.track && s.track.kind === 'video') || !s.track);
-      if (sender) await sender.replaceTrack(newVideoTrack);
+      if (sender) { await sender.replaceTrack(newVideoTrack); tunePeerForLowLatency(p); }
     }
     localStream.addTrack(newVideoTrack);
     if (isGroupCall) addOrUpdateGroupTile('self', config.memberName + ' (You)', localStream, true);
