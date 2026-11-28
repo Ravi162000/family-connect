@@ -217,25 +217,57 @@
   .modal-card h3 { margin: 0 0 8px 0; font-size: 17px; }
   .modal-card p { margin: 0 0 16px 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
 
-  /* WebRTC Call Overlay */
+  /* WhatsApp-style Full-Screen Voice & Video Call Overlay */
   .call-overlay {
-    position: fixed; inset: 0; background: #0B1120; color: #fff; z-index: 80;
-    display: flex; flex-direction: column; justify-content: space-between; padding: 24px 18px;
+    position: fixed; inset: 0; background: linear-gradient(180deg, #0B141A 0%, #111B21 55%, #0B141A 100%);
+    color: #fff; z-index: 85; display: flex; flex-direction: column; justify-content: space-between;
   }
+  .call-top {
+    position: relative; z-index: 3; text-align: center; padding: 28px 18px 10px 18px;
+    background: linear-gradient(180deg, rgba(0,0,0,0.65) 0%, rgba(0,0,0,0) 100%);
+  }
+  .call-top h2 { margin: 0 0 4px 0; font-size: 22px; font-weight: 700; }
+  .call-top .call-sub { font-size: 13px; color: #CBD5E1; font-weight: 500; }
   .call-videos {
-    position: relative; flex: 1; display: flex; align-items: center; justify-content: center;
-    margin: 14px 0; border-radius: 18px; overflow: hidden; background: #162032;
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; overflow: hidden; z-index: 1;
   }
-  #remoteVideo { width: 100%; height: 100%; object-fit: cover; }
+  #remoteVideo {
+    width: 100%; height: 100%; object-fit: cover; transform: none !important;
+  }
   #localVideo {
-    position: absolute; bottom: 12px; right: 12px; width: 105px; height: 145px;
-    object-fit: cover; border-radius: 12px; border: 2px solid #fff; background: #000;
+    position: absolute; top: 94px; right: 14px; width: 108px; height: 156px;
+    object-fit: cover; border-radius: 14px; border: 2px solid rgba(255,255,255,0.85);
+    background: #000; z-index: 4; box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+    transform: none !important;
   }
-  .call-controls { display: flex; justify-content: center; gap: 14px; }
+  .wa-voice-center {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 2;
+  }
+  .wa-avatar {
+    width: 118px; height: 118px; border-radius: 50%; background: #00A884; color: #fff;
+    display: flex; align-items: center; justify-content: center; font-size: 42px; font-weight: 800;
+    box-shadow: 0 0 0 14px rgba(0,168,132,0.18), 0 0 0 28px rgba(0,168,132,0.08);
+    margin-bottom: 16px;
+  }
+  .call-bottom {
+    position: relative; z-index: 5; padding: 14px 16px 26px 16px;
+    background: linear-gradient(0deg, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0) 100%);
+  }
+  .call-pill-bar {
+    background: rgba(32,44,51,0.92); border-radius: 28px; padding: 12px 14px;
+    display: flex; justify-content: space-around; align-items: center; gap: 8px;
+    max-width: 390px; margin: 0 auto; backdrop-filter: blur(8px);
+  }
   .call-circle {
-    width: 58px; height: 58px; border-radius: 50%; border: none; font-size: 22px;
-    cursor: pointer; color: #fff; display: flex; align-items: center; justify-content: center;
+    width: 52px; height: 52px; border-radius: 50%; border: none; font-size: 21px;
+    cursor: pointer; color: #fff; background: rgba(255,255,255,0.14);
+    display: flex; align-items: center; justify-content: center; transition: transform 0.12s;
   }
+  .call-circle:active { transform: scale(0.92); }
+  .call-circle.off { background: #fff; color: #0F172A; }
+  .call-circle.end { background: #EF4444; color: #fff; width: 56px; height: 56px; }
+  .call-circle.accept { background: #22C55E; color: #fff; width: 62px; height: 62px; font-size: 24px; }
 </style>
 </head>
 <body>
@@ -408,25 +440,32 @@
   </div>
 </div>
 
-<!-- WEBRTC WI-FI VOICE / VIDEO CALL OVERLAY -->
+<!-- WHATSAPP-STYLE WI-FI VOICE / VIDEO CALL OVERLAY -->
 <div id="callOverlay" class="call-overlay hidden">
-  <div style="text-align:center;">
-    <h2 id="callTitle" style="margin:0 0 4px 0;font-size:20px;">Wi-Fi Call</h2>
-    <div id="callStatus" style="font-size:13px;opacity:0.85;">Connecting...</div>
+  <div class="call-top">
+    <h2 id="callTitle">Wi-Fi Call</h2>
+    <div id="callStatus" class="call-sub">Connecting...</div>
   </div>
   <div class="call-videos">
     <video id="remoteVideo" autoplay playsinline></video>
     <video id="localVideo" autoplay playsinline muted class="hidden"></video>
-    <div id="voiceAvatar" style="font-size:56px;">🎙️</div>
+    <div id="voiceAvatar" class="wa-voice-center">
+      <div class="wa-avatar" id="waAvatarInitials">FC</div>
+      <div style="font-size:13px;color:#94A3B8;">End-to-end Wi-Fi Call</div>
+    </div>
   </div>
-  <div class="call-controls" id="incomingControls">
-    <button class="call-circle" style="background:#16A34A;" onclick="acceptIncomingCall()">📞</button>
-    <button class="call-circle" style="background:#DC2626;" onclick="endCall()">✕</button>
-  </div>
-  <div class="call-controls hidden" id="activeCallControls">
-    <button class="call-circle" id="muteBtn" style="background:#334155;" onclick="toggleMute()">🎤</button>
-    <button class="call-circle" id="speakerBtn" style="background:#1D4ED8;" onclick="toggleSpeaker()">🔊</button>
-    <button class="call-circle" style="background:#DC2626;" onclick="endCall()">📵</button>
+  <div class="call-bottom">
+    <div class="call-pill-bar" id="incomingControls">
+      <button class="call-circle end" onclick="endCall()" title="Decline">📵</button>
+      <button class="call-circle accept" onclick="acceptIncomingCall()" title="Accept">📞</button>
+    </div>
+    <div class="call-pill-bar hidden" id="activeCallControls">
+      <button class="call-circle hidden" id="flipCamBtn" onclick="flipCamera()" title="Flip Camera">🔄</button>
+      <button class="call-circle hidden" id="camToggleBtn" onclick="toggleCamera()" title="Camera On/Off">📹</button>
+      <button class="call-circle" id="speakerBtn" onclick="toggleSpeaker()" title="Speaker">🔊</button>
+      <button class="call-circle" id="muteBtn" onclick="toggleMute()" title="Mute">🎤</button>
+      <button class="call-circle end" onclick="endCall()" title="End Call">📵</button>
+    </div>
   </div>
 </div>
 
@@ -808,6 +847,7 @@ async function confirmRingPhone() {
 }
 
 async function stopRemoteRing() {
+  stopWebSiren();
   if (hasAndroid && AndroidBridge.stopRinging) AndroidBridge.stopRinging();
   await fetch(`${config.firebaseUrl}/families/${config.familyCode}/ringRequest.json`, {
     method: 'PATCH', headers: { 'Content-Type': 'application/json' },
@@ -820,6 +860,76 @@ async function stopRemoteRing() {
 
 let lastUiRingId = '';
 let isSpeakerOn = true;
+let isCamOff = false;
+let currentFacingMode = 'user';
+let activeCallType = 'voice';
+let callTimerInterval = null;
+let callStartTime = 0;
+
+// Guaranteed Web Audio Siren + Ringtone Engine (works on EVERY phone!)
+let audioCtx = null;
+let sirenInterval = null;
+let callRingInterval = null;
+
+function getAudioCtx() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  return audioCtx;
+}
+document.addEventListener('touchstart', () => { try { getAudioCtx(); } catch(e){} }, { passive: true });
+document.addEventListener('click', () => { try { getAudioCtx(); } catch(e){} }, { passive: true });
+
+function playTonePulse(freq, durMs, vol) {
+  try {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    gain.gain.setValueAtTime(vol || 0.9, ctx.currentTime);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + durMs / 1000);
+  } catch (e) {}
+}
+
+function startWebSiren() {
+  stopWebSiren();
+  let high = true;
+  const tick = () => {
+    playTonePulse(high ? 1320 : 880, 420, 1.0);
+    if (navigator.vibrate) navigator.vibrate([350, 150]);
+    high = !high;
+  };
+  tick();
+  sirenInterval = setInterval(tick, 480);
+  setTimeout(stopWebSiren, 30000);
+}
+
+function stopWebSiren() {
+  if (sirenInterval) { clearInterval(sirenInterval); sirenInterval = null; }
+  if (navigator.vibrate) navigator.vibrate(0);
+}
+
+function startCallRingtone() {
+  stopCallRingtone();
+  const ring = () => {
+    playTonePulse(520, 260, 0.35);
+    setTimeout(() => playTonePulse(660, 260, 0.35), 320);
+    if (navigator.vibrate) navigator.vibrate([400, 300]);
+  };
+  ring();
+  callRingInterval = setInterval(ring, 1800);
+}
+
+function stopCallRingtone() {
+  if (callRingInterval) { clearInterval(callRingInterval); callRingInterval = null; }
+}
 
 async function refreshAllNow() {
   const btn = document.getElementById('refreshNowBtn');
@@ -846,8 +956,9 @@ function renderRingBanner() {
   const box = document.getElementById('ringBanner');
   if (!ringData || !ringData.active || (Date.now() - (ringData.timestamp || 0)) > 60000) {
     box.classList.add('hidden');
-    if (lastUiRingId && hasAndroid && AndroidBridge.stopRinging) {
-      AndroidBridge.stopRinging();
+    if (lastUiRingId) {
+      stopWebSiren();
+      if (hasAndroid && AndroidBridge.stopRinging) AndroidBridge.stopRinging();
       lastUiRingId = '';
     }
     return;
@@ -856,6 +967,7 @@ function renderRingBanner() {
   const isTarget = ringData.targetId === config.memberId;
   if (isTarget && ringData.ringId && ringData.ringId !== lastUiRingId) {
     lastUiRingId = ringData.ringId;
+    startWebSiren();
     if (hasAndroid && AndroidBridge.startRinging) {
       AndroidBridge.startRinging(ringData.senderName || 'Family');
     }
@@ -1123,9 +1235,14 @@ function attachIceTrickle(peer, sideKey) {
   };
   peer.onconnectionstatechange = () => {
     const st = peer.connectionState;
-    if (st === 'connected') document.getElementById('callStatus').textContent = 'Connected (Wi-Fi Live)';
-    else if (st === 'connecting') document.getElementById('callStatus').textContent = 'Connecting audio/video...';
-    else if (st === 'failed') document.getElementById('callStatus').textContent = 'Network blocked P2P — try same Wi-Fi or SIM';
+    if (st === 'connected') {
+      stopCallRingtone();
+      startCallTimer();
+    } else if (st === 'connecting') {
+      document.getElementById('callStatus').textContent = 'Connecting...';
+    } else if (st === 'failed') {
+      document.getElementById('callStatus').textContent = 'Reconnecting... (Check Wi-Fi)';
+    }
   };
 }
 
@@ -1151,6 +1268,12 @@ async function startWebRtcCall(calleeId, calleeName, type) {
     const remoteVideo = document.getElementById('remoteVideo');
     const localVideo = document.getElementById('localVideo');
     const voiceAvatar = document.getElementById('voiceAvatar');
+    activeCallType = type;
+    currentFacingMode = 'user';
+    isCamOff = false;
+    document.getElementById('waAvatarInitials').textContent = (calleeName || 'F').split(' ').map(s => s[0]).join('').toUpperCase().slice(0, 2);
+    document.getElementById('flipCamBtn').classList.toggle('hidden', type !== 'video');
+    document.getElementById('camToggleBtn').classList.toggle('hidden', type !== 'video');
     if (type === 'video') {
       localVideo.srcObject = localStream;
       localVideo.classList.remove('hidden');
@@ -1200,11 +1323,15 @@ function handleCallSignaling() {
   if (!currentCallId && activeCallData.status === 'ringing' && activeCallData.calleeId === config.memberId && age < 75000) {
     currentCallId = activeCallData.callId;
     isCaller = false;
-    document.getElementById('callTitle').textContent = `Incoming ${activeCallData.type === 'video' ? '📹 Video' : '🎙️ Voice'} Call`;
-    document.getElementById('callStatus').textContent = `${activeCallData.callerName} is calling over Wi-Fi...`;
+    document.getElementById('callTitle').textContent = activeCallData.callerName || 'Family Member';
+    document.getElementById('callStatus').textContent = `Incoming Wi-Fi ${activeCallData.type === 'video' ? 'Video' : 'Voice'} Call...`;
+    document.getElementById('waAvatarInitials').textContent = (activeCallData.callerName || 'F').split(' ').map(s => s[0]).join('').toUpperCase().slice(0, 2);
+    document.getElementById('voiceAvatar').classList.remove('hidden');
+    document.getElementById('localVideo').classList.add('hidden');
     document.getElementById('incomingControls').classList.remove('hidden');
     document.getElementById('activeCallControls').classList.add('hidden');
     document.getElementById('callOverlay').classList.remove('hidden');
+    startCallRingtone();
     return;
   }
 
@@ -1249,6 +1376,12 @@ async function acceptIncomingCall() {
     const remoteVideo = document.getElementById('remoteVideo');
     const localVideo = document.getElementById('localVideo');
     const voiceAvatar = document.getElementById('voiceAvatar');
+    stopCallRingtone();
+    activeCallType = isVideo ? 'video' : 'voice';
+    currentFacingMode = 'user';
+    isCamOff = false;
+    document.getElementById('flipCamBtn').classList.toggle('hidden', !isVideo);
+    document.getElementById('camToggleBtn').classList.toggle('hidden', !isVideo);
     if (isVideo) {
       localVideo.srcObject = localStream;
       localVideo.classList.remove('hidden');
@@ -1292,10 +1425,57 @@ function toggleMute() {
   document.getElementById('muteBtn').textContent = isMuted ? '🔇' : '🎤';
 }
 
+function startCallTimer() {
+  if (callTimerInterval) clearInterval(callTimerInterval);
+  callStartTime = Date.now();
+  callTimerInterval = setInterval(() => {
+    const sec = Math.floor((Date.now() - callStartTime) / 1000);
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    document.getElementById('callStatus').textContent = `${m}:${s} • Wi-Fi Call`;
+  }, 1000);
+}
+
+function toggleCamera() {
+  if (!localStream || activeCallType !== 'video') return;
+  isCamOff = !isCamOff;
+  localStream.getVideoTracks().forEach(t => { t.enabled = !isCamOff; });
+  const btn = document.getElementById('camToggleBtn');
+  btn.classList.toggle('off', isCamOff);
+  btn.textContent = isCamOff ? '🚫' : '📹';
+  showToast(isCamOff ? 'Camera OFF' : 'Camera ON');
+}
+
+async function flipCamera() {
+  if (!localStream || !pc || activeCallType !== 'video') return;
+  try {
+    currentFacingMode = currentFacingMode === 'user' ? 'environment' : 'user';
+    const newStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { exact: currentFacingMode } },
+      audio: false
+    }).catch(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: currentFacingMode }, audio: false }));
+
+    const newVideoTrack = newStream.getVideoTracks()[0];
+    if (!newVideoTrack) return;
+
+    const sender = pc.getSenders().find(s => s.track && s.track.kind === 'video');
+    if (sender) await sender.replaceTrack(newVideoTrack);
+
+    localStream.getVideoTracks().forEach(t => { t.stop(); localStream.removeTrack(t); });
+    localStream.addTrack(newVideoTrack);
+    document.getElementById('localVideo').srcObject = localStream;
+    showToast(currentFacingMode === 'environment' ? 'Back Camera ON' : 'Front Camera ON');
+  } catch (e) {
+    showToast('Camera flip not supported on this device');
+  }
+}
+
 function toggleSpeaker() {
   isSpeakerOn = !isSpeakerOn;
   if (hasAndroid && AndroidBridge.setCallAudioMode) AndroidBridge.setCallAudioMode(true, isSpeakerOn);
-  document.getElementById('speakerBtn').textContent = isSpeakerOn ? '🔊' : '🔈';
+  const btn = document.getElementById('speakerBtn');
+  btn.classList.toggle('off', !isSpeakerOn);
+  btn.textContent = isSpeakerOn ? '🔊' : '🔈';
   showToast(isSpeakerOn ? 'Speaker ON' : 'Earpiece ON');
 }
 
@@ -1310,6 +1490,8 @@ async function endCall() {
 }
 
 function cleanupCallUi() {
+  stopCallRingtone();
+  if (callTimerInterval) { clearInterval(callTimerInterval); callTimerInterval = null; }
   if (hasAndroid && AndroidBridge.setCallAudioMode) AndroidBridge.setCallAudioMode(false, false);
   if (pc) { try { pc.close(); } catch (e) {} pc = null; }
   if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
