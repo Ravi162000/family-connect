@@ -401,7 +401,7 @@
     </div>
 
     <div class="btn-row" style="margin-bottom:12px;">
-      <button class="btn btn-primary" style="padding:11px;border-radius:14px;font-size:13px;" onclick="openGroupCallModal()">👥 Group Voice / Video Call</button>
+      <button class="btn btn-primary" style="padding:11px;border-radius:14px;font-size:13px;" onclick="openGroupCallModal()">👥 Group Call</button>
       <button class="btn btn-danger" style="padding:11px;border-radius:14px;font-size:13px;" onclick="triggerSOS()">🚨 SOS Alert</button>
     </div>
     <div id="membersList"></div>
@@ -512,7 +512,7 @@
         <div class="wa-avatar" id="waAvatarInitials">FC</div>
       </div>
       <div class="wa-waves"><span></span><span></span><span></span><span></span><span></span></div>
-      <div class="wa-secure-pill">🔒 Encrypted Wi-Fi Family Call</div>
+      <div class="wa-secure-pill">🔒 Family Voice & Video Call</div>
     </div>
   </div>
   <div class="call-bottom">
@@ -794,7 +794,9 @@ function showApp() {
   renderPermissions();
   renderEmergencyContacts();
   if (pollTimer) clearInterval(pollTimer);
-  pollTimer = setInterval(() => refreshAll(false), 4000);
+  pollTimer = setInterval(() => {
+    if (!currentCallId) refreshAll(false);
+  }, 6000);
 }
 
 function switchTab(tab) {
@@ -1084,7 +1086,11 @@ async function clearSOS() {
   refreshAll(false);
 }
 
-function renderMembers() {
+let lastMembersHash = '';
+function renderMembers(force) {
+  const h = JSON.stringify(membersData);
+  if (!force && h === lastMembersHash) return;
+  lastMembersHash = h;
   const list = document.getElementById('membersList');
   const arr = Object.values(membersData).sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
   if (!arr.length) {
@@ -1147,7 +1153,7 @@ function renderMembers() {
         </div>
 
         <div class="btn-row">
-          ${!isMe ? `<button class="btn btn-primary" onclick="startWebRtcCall('${escapeAttr(m.id)}','${escapeAttr(m.name || 'Member')}','voice')">🎙️ Wi-Fi Call</button>` : ''}
+          ${!isMe ? `<button class="btn btn-primary" onclick="startWebRtcCall('${escapeAttr(m.id)}','${escapeAttr(m.name || 'Member')}','voice')">🎙️ Voice</button>` : ''}
           ${!isMe ? `<button class="btn btn-purple" onclick="startWebRtcCall('${escapeAttr(m.id)}','${escapeAttr(m.name || 'Member')}','video')">📹 Video</button>` : ''}
           ${!isMe ? `<button class="btn btn-danger" onclick="ringMemberPhone('${escapeAttr(m.id)}','${escapeAttr(m.name || 'Member')}')">🔔 Ring</button>` : ''}
           ${m.phone ? `<button class="btn btn-outline" onclick="callNum('${escapeAttr(m.phone)}')">📞 SIM</button>` : ''}
@@ -1335,8 +1341,16 @@ function attachIceTrickle(peer, sideKey) {
       startCallTimer();
     } else if (st === 'connecting') {
       document.getElementById('callStatus').textContent = 'Connecting...';
+    } else if (st === 'disconnected' || st === 'closed') {
+      setTimeout(() => {
+        if (pc && (pc.connectionState === 'disconnected' || pc.connectionState === 'closed')) {
+          showToast('Call ended');
+          cleanupCallUi();
+        }
+      }, 2500);
     } else if (st === 'failed') {
-      document.getElementById('callStatus').textContent = 'Reconnecting... (Check Wi-Fi)';
+      showToast('Call disconnected');
+      cleanupCallUi();
     }
   };
 }
@@ -1355,7 +1369,7 @@ async function startWebRtcCall(calleeId, calleeName, type) {
   try {
     isSpeakerOn = true;
     if (hasAndroid && AndroidBridge.setCallAudioMode) AndroidBridge.setCallAudioMode(true, true);
-    localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' ? { facingMode: 'user' } : false });
+    localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: type === 'video' ? { facingMode: 'user', width: { ideal: 480, max: 640 }, height: { ideal: 640, max: 720 }, frameRate: { ideal: 20, max: 24 } } : false });
     pc = new RTCPeerConnection(RTC_CONFIG);
     addedCandidateKeys = new Set();
     localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
@@ -1398,7 +1412,8 @@ async function startWebRtcCall(calleeId, calleeName, type) {
     await pc.setLocalDescription(offer);
 
     document.getElementById('callTitle').textContent = `${type === 'video' ? '📹 Video' : '🎙️ Voice'} Call — ${calleeName}`;
-    document.getElementById('callStatus').textContent = 'Ringing on Wi-Fi...';
+    document.getElementById('callStatus').textContent = 'Ringing...';
+    startFastCallPoll();
     document.getElementById('incomingControls').classList.add('hidden');
     document.getElementById('activeCallControls').classList.remove('hidden');
     document.getElementById('callOverlay').classList.remove('hidden');
@@ -1464,13 +1479,14 @@ async function startGroupCall(type) {
     currentFacingMode = 'user';
     isCamOff = false;
     if (hasAndroid && AndroidBridge.setCallAudioMode) AndroidBridge.setCallAudioMode(true, true);
-    localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' ? { facingMode: 'user' } : false });
+    localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: type === 'video' ? { facingMode: 'user', width: { ideal: 480, max: 640 }, height: { ideal: 640, max: 720 }, frameRate: { ideal: 20, max: 24 } } : false });
 
     currentCallId = 'gcall_' + Date.now();
     isCaller = true;
     groupPeers = {};
     groupAppliedCand = {};
 
+    startFastCallPoll();
     showGroupCallOverlay(`Group ${type === 'video' ? 'Video' : 'Voice'} Call`, `Calling ${selected.length} members...`);
     addOrUpdateGroupTile('self', config.memberName + ' (You)', localStream, true);
 
@@ -1619,6 +1635,7 @@ function handleCallSignaling() {
     document.getElementById('activeCallControls').classList.add('hidden');
     document.getElementById('callOverlay').classList.remove('hidden');
     startCallRingtone();
+    startFastCallPoll();
     return;
   }
 
@@ -1641,6 +1658,7 @@ function handleCallSignaling() {
     document.getElementById('activeCallControls').classList.add('hidden');
     document.getElementById('callOverlay').classList.remove('hidden');
     startCallRingtone();
+    startFastCallPoll();
     return;
   }
 
@@ -1650,7 +1668,8 @@ function handleCallSignaling() {
         pc.setRemoteDescription(new RTCSessionDescription(activeCallData.answer))
           .then(() => applyRemoteCandidates(activeCallData.calleeCandidates))
           .catch(() => {});
-        document.getElementById('callStatus').textContent = 'Connecting audio/video...';
+        document.getElementById('callStatus').textContent = 'Connecting...';
+    startFastCallPoll();
       } else {
         applyRemoteCandidates(activeCallData.calleeCandidates);
       }
@@ -1682,10 +1701,11 @@ async function acceptIncomingCall() {
       currentFacingMode = 'user';
       isCamOff = false;
       if (hasAndroid && AndroidBridge.setCallAudioMode) AndroidBridge.setCallAudioMode(true, true);
-      localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: activeCallType === 'video' ? { facingMode: 'user' } : false });
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: activeCallType === 'video' ? { facingMode: 'user', width: { ideal: 360, max: 480 }, height: { ideal: 480, max: 640 }, frameRate: { ideal: 15, max: 20 } } : false });
       groupPeers = {};
       groupAppliedCand = {};
-      showGroupCallOverlay(`Group ${activeCallType === 'video' ? 'Video' : 'Voice'} Call`, 'Joining group...');
+      startFastCallPoll();
+    showGroupCallOverlay(`Group ${activeCallType === 'video' ? 'Video' : 'Voice'} Call`, 'Joining group...');
       addOrUpdateGroupTile('self', config.memberName + ' (You)', localStream, true);
       await fetch(`${config.firebaseUrl}/families/${config.familyCode}/activeCall/participants/${config.memberId}.json`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -1708,7 +1728,7 @@ async function acceptIncomingCall() {
     isSpeakerOn = true;
     if (hasAndroid && AndroidBridge.setCallAudioMode) AndroidBridge.setCallAudioMode(true, true);
     const isVideo = activeCallData.type === 'video';
-    localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVideo ? { facingMode: 'user' } : false });
+    localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: isVideo ? { facingMode: 'user', width: { ideal: 480, max: 640 }, height: { ideal: 640, max: 720 }, frameRate: { ideal: 20, max: 24 } } : false });
     pc = new RTCPeerConnection(RTC_CONFIG);
     addedCandidateKeys = new Set();
     localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
@@ -1752,7 +1772,8 @@ async function acceptIncomingCall() {
 
     document.getElementById('incomingControls').classList.add('hidden');
     document.getElementById('activeCallControls').classList.remove('hidden');
-    document.getElementById('callStatus').textContent = 'Connecting audio/video...';
+    document.getElementById('callStatus').textContent = 'Connecting...';
+    startFastCallPoll();
 
     await fetch(`${config.firebaseUrl}/families/${config.familyCode}/activeCall.json`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
@@ -1771,14 +1792,37 @@ function toggleMute() {
   document.getElementById('muteBtn').textContent = isMuted ? '🔇' : '🎤';
 }
 
+let fastCallPollTimer = null;
+function startFastCallPoll() {
+  if (fastCallPollTimer) clearInterval(fastCallPollTimer);
+  fastCallPollTimer = setInterval(async () => {
+    if (!currentCallId) { stopFastCallPoll(); return; }
+    try {
+      const r = await fetch(`${config.firebaseUrl}/families/${config.familyCode}/activeCall.json`);
+      activeCallData = await r.json();
+      if (!activeCallData || activeCallData.status === 'ended' || activeCallData.callId !== currentCallId) {
+        showToast('Call ended');
+        cleanupCallUi();
+        return;
+      }
+      handleCallSignaling();
+    } catch (e) {}
+  }, 1500);
+}
+
+function stopFastCallPoll() {
+  if (fastCallPollTimer) { clearInterval(fastCallPollTimer); fastCallPollTimer = null; }
+}
+
 function startCallTimer() {
   if (callTimerInterval) clearInterval(callTimerInterval);
   callStartTime = Date.now();
+  const label = activeCallType === 'video' ? 'Video Call' : 'Voice Call';
   callTimerInterval = setInterval(() => {
     const sec = Math.floor((Date.now() - callStartTime) / 1000);
     const m = String(Math.floor(sec / 60)).padStart(2, '0');
     const s = String(sec % 60).padStart(2, '0');
-    document.getElementById('callStatus').textContent = `${m}:${s} • Wi-Fi Call`;
+    document.getElementById('callStatus').textContent = `${m}:${s} • ${label}`;
   }, 1000);
 }
 
@@ -1792,30 +1836,54 @@ function toggleCamera() {
   showToast(isCamOff ? 'Camera OFF' : 'Camera ON');
 }
 
+let currentVideoDeviceId = '';
 async function flipCamera() {
   if (!localStream || (!pc && !isGroupCall) || activeCallType !== 'video') return;
   try {
+    // Step 1: Remember current deviceId & STOP old camera FIRST (Android locks camera hardware!)
+    const oldTracks = localStream.getVideoTracks();
+    if (oldTracks[0] && oldTracks[0].getSettings) {
+      currentVideoDeviceId = oldTracks[0].getSettings().deviceId || currentVideoDeviceId;
+    }
+    oldTracks.forEach(t => { t.stop(); localStream.removeTrack(t); });
+
+    // Wait 180ms so Android Camera2 HAL releases hardware cleanly
+    await new Promise(r => setTimeout(r, 180));
+
     currentFacingMode = currentFacingMode === 'user' ? 'environment' : 'user';
-    const newStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { exact: currentFacingMode } },
-      audio: false
-    }).catch(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: currentFacingMode }, audio: false }));
+    const baseSpec = { width: { ideal: 480, max: 640 }, height: { ideal: 640, max: 720 }, frameRate: { ideal: 20, max: 24 } };
+
+    let newStream = null;
+    try {
+      newStream = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ facingMode: { exact: currentFacingMode } }, baseSpec), audio: false });
+    } catch (e1) {
+      try {
+        const devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+        const other = devices.find(d => d.deviceId && d.deviceId !== currentVideoDeviceId) || devices[0];
+        if (other && other.deviceId) {
+          newStream = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ deviceId: { exact: other.deviceId } }, baseSpec), audio: false });
+        }
+      } catch (e2) {}
+      if (!newStream) {
+        newStream = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ facingMode: currentFacingMode }, baseSpec), audio: false });
+      }
+    }
 
     const newVideoTrack = newStream.getVideoTracks()[0];
-    if (!newVideoTrack) return;
+    if (!newVideoTrack) throw new Error('No camera track');
+    if (newVideoTrack.getSettings) currentVideoDeviceId = newVideoTrack.getSettings().deviceId || '';
 
     const peersToUpdate = isGroupCall ? Object.values(groupPeers) : (pc ? [pc] : []);
     for (const p of peersToUpdate) {
-      const sender = p.getSenders().find(s => s.track && s.track.kind === 'video');
+      const sender = p.getSenders().find(s => (s.track && s.track.kind === 'video') || !s.track);
       if (sender) await sender.replaceTrack(newVideoTrack);
     }
-    localStream.getVideoTracks().forEach(t => { t.stop(); localStream.removeTrack(t); });
     localStream.addTrack(newVideoTrack);
     if (isGroupCall) addOrUpdateGroupTile('self', config.memberName + ' (You)', localStream, true);
     else document.getElementById('localVideo').srcObject = localStream;
     showToast(currentFacingMode === 'environment' ? 'Back Camera ON' : 'Front Camera ON');
   } catch (e) {
-    showToast('Camera flip not supported on this device');
+    showToast('Camera switch error — try again');
   }
 }
 
@@ -1839,6 +1907,7 @@ async function endCall() {
 }
 
 function cleanupCallUi() {
+  stopFastCallPoll();
   stopCallRingtone();
   if (callTimerInterval) { clearInterval(callTimerInterval); callTimerInterval = null; }
   if (hasAndroid && AndroidBridge.setCallAudioMode) AndroidBridge.setCallAudioMode(false, false);
