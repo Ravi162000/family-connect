@@ -233,26 +233,78 @@
     align-items: center; justify-content: center; overflow: hidden; z-index: 1;
   }
   #remoteVideo {
-    width: 100%; height: 100%; object-fit: cover; transform: none !important;
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+    transform: none !important; background: transparent; opacity: 0; transition: opacity 0.35s ease;
   }
+  #remoteVideo.live { opacity: 1; }
   #localVideo {
     position: absolute; top: 94px; right: 14px; width: 108px; height: 156px;
     object-fit: cover; border-radius: 14px; border: 2px solid rgba(255,255,255,0.85);
-    background: #000; z-index: 4; box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+    background: #0F172A; z-index: 4; box-shadow: 0 6px 20px rgba(0,0,0,0.45);
     transform: none !important;
   }
   .wa-voice-center {
-    display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 2;
+    position: relative; z-index: 2; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; padding: 20px;
+  }
+  .wa-pulse-wrap {
+    position: relative; width: 144px; height: 144px; display: flex;
+    align-items: center; justify-content: center; margin-bottom: 20px;
+  }
+  .wa-ring {
+    position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(56,189,248,0.45);
+    animation: waRipple 2.2s infinite ease-out;
+  }
+  .wa-ring.r2 { animation-delay: 1.1s; border-color: rgba(16,185,129,0.45); }
+  @keyframes waRipple {
+    0% { transform: scale(0.78); opacity: 0.9; }
+    100% { transform: scale(1.55); opacity: 0; }
   }
   .wa-avatar {
-    width: 118px; height: 118px; border-radius: 50%; background: #00A884; color: #fff;
-    display: flex; align-items: center; justify-content: center; font-size: 42px; font-weight: 800;
-    box-shadow: 0 0 0 14px rgba(0,168,132,0.18), 0 0 0 28px rgba(0,168,132,0.08);
-    margin-bottom: 16px;
+    position: relative; z-index: 2; width: 112px; height: 112px; border-radius: 50%;
+    background: linear-gradient(135deg, #0EA5E9 0%, #10B981 100%); color: #fff;
+    display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 800;
+    box-shadow: 0 10px 30px rgba(14,165,233,0.4);
+  }
+  .wa-waves {
+    display: flex; align-items: center; gap: 5px; height: 24px; margin-bottom: 14px;
+  }
+  .wa-waves span {
+    width: 4px; height: 8px; border-radius: 4px; background: #38BDF8;
+    animation: waveBar 1.1s infinite ease-in-out;
+  }
+  .wa-waves span:nth-child(2) { animation-delay: 0.15s; background: #34D399; }
+  .wa-waves span:nth-child(3) { animation-delay: 0.3s; background: #38BDF8; }
+  .wa-waves span:nth-child(4) { animation-delay: 0.45s; background: #34D399; }
+  .wa-waves span:nth-child(5) { animation-delay: 0.6s; background: #38BDF8; }
+  @keyframes waveBar {
+    0%, 100% { height: 7px; opacity: 0.6; }
+    50% { height: 22px; opacity: 1; }
+  }
+  .wa-secure-pill {
+    font-size: 12px; color: #CBD5E1; background: rgba(255,255,255,0.08);
+    padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.12);
   }
   .call-bottom {
     position: relative; z-index: 5; padding: 14px 16px 26px 16px;
     background: linear-gradient(0deg, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0) 100%);
+  }
+  .group-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+    width: 100%; height: 100%; padding: 86px 10px 106px 10px; align-content: center;
+  }
+  .group-tile {
+    position: relative; background: #1F2C34; border-radius: 14px; overflow: hidden;
+    min-height: 170px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .group-tile video { width: 100%; height: 100%; object-fit: cover; transform: none !important; }
+  .group-tile-name {
+    position: absolute; bottom: 8px; left: 8px; background: rgba(0,0,0,0.58);
+    color: #fff; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+  }
+  .gc-member-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 10px; border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px;
   }
   .call-pill-bar {
     background: rgba(32,44,51,0.92); border-radius: 28px; padding: 12px 14px;
@@ -348,7 +400,10 @@
       </div>
     </div>
 
-    <button class="sos-trigger" onclick="triggerSOS()">🚨 EMERGENCY SOS — Alert Whole Family</button>
+    <div class="btn-row" style="margin-bottom:12px;">
+      <button class="btn btn-primary" style="padding:11px;border-radius:14px;font-size:13px;" onclick="openGroupCallModal()">👥 Group Voice / Video Call</button>
+      <button class="btn btn-danger" style="padding:11px;border-radius:14px;font-size:13px;" onclick="triggerSOS()">🚨 SOS Alert</button>
+    </div>
     <div id="membersList"></div>
   </div>
 
@@ -447,11 +502,17 @@
     <div id="callStatus" class="call-sub">Connecting...</div>
   </div>
   <div class="call-videos">
-    <video id="remoteVideo" autoplay playsinline></video>
-    <video id="localVideo" autoplay playsinline muted class="hidden"></video>
+    <video id="remoteVideo" autoplay playsinline poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
+    <div id="groupGrid" class="group-grid hidden"></div>
+    <video id="localVideo" autoplay playsinline muted poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" class="hidden"></video>
     <div id="voiceAvatar" class="wa-voice-center">
-      <div class="wa-avatar" id="waAvatarInitials">FC</div>
-      <div style="font-size:13px;color:#94A3B8;">End-to-end Wi-Fi Call</div>
+      <div class="wa-pulse-wrap">
+        <div class="wa-ring"></div>
+        <div class="wa-ring r2"></div>
+        <div class="wa-avatar" id="waAvatarInitials">FC</div>
+      </div>
+      <div class="wa-waves"><span></span><span></span><span></span><span></span><span></span></div>
+      <div class="wa-secure-pill">🔒 Encrypted Wi-Fi Family Call</div>
     </div>
   </div>
   <div class="call-bottom">
@@ -475,6 +536,26 @@
   <button id="navChat" onclick="switchTab('chat')"><span class="ico">💬</span><span data-i18n="tabChat">Chat</span></button>
   <button id="navContacts" onclick="switchTab('contacts')"><span class="ico">📞</span><span data-i18n="tabContacts">Contacts</span></button>
   <button id="navSettings" onclick="switchTab('settings')"><span class="ico">⚙️</span><span data-i18n="tabSettings">Settings</span></button>
+</div>
+
+<!-- EMBEDDED LOUD WAV ALARM SIREN (Plays reliably in Android WebView!) -->
+<audio id="sirenAudio" loop preload="auto" src="data:audio/wav;base64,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QLv3tDoKWND0nCYQceLqgRcci+7caA0tpfbJTwlCvfezOApa0vOaJRFz4+qAFh2N79tmDS6m9shNCUO+97E3ClvT85gkEnXk6X8WHo/w2mQMMKj2xkwJRcD3rzULXdTyliMSd+XofRUfkPDYYwwxqvfFSglHwfetNAtf1vKUIhN55ud7FCGS8ddhCzOs98NICEjD96wzC2HX8ZIhFHvn5nkTIpTy1l8LNK33wUcJSsX3qjEMY9jwkB8VfejldxIjlvLUXQs1r/fARQlMxvaoMAxk2vCPHhZ/6eR1EiSY89NbCjex975DCU3I9qYuDWbb740dFoDq43MRJZrz0loKOLP3vUIJT8n2pS0NaNzuixwXgericRAmnPTQWAo6tPe7QAlRy/WjLA5q3e6JGxiD6+FwECid9M9WCTu297k/CVPM9aEqgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA6uNzESWa89JaCjiz971CCU/J9qUtDWjc7oscF4Hq4nEQJpz00FgKOrT3u0AJUcv1oywOat3uiRsYg+vhcBAonfTPVgk7tve5PwlTzPWhKg5s3u2HGhmF7N9uDymf9c1UCT24+Lg9CVTN9Z8pD27f7IUZGoft3mwOKqH1zFMJP7n3tjsJVs/0nSgQcOHrgxgbie7dag4so/XLUQlAu/e0OgpY0PScJhBx4uqBFxyL7txoDS2l9slPCUK997M4ClrS85olEXPj6oAWHY3v22YNLqb2yE0JQ773sTcKW9PzmCQSdeTpfxYej/DaZAwwqPbGTAlFwPevNQtd1PKWIxJ35eh9FR+Q8NhjDDGq98VKCUfB9600C1/W8pQiE3nm53sUIZLx12ELM6z3w0gISMP3rDMLYdfxkiEUe+fmeRMilPLWXws0rffBRwlKxfeqMQxj2PCQHxV96OV3EiOW8tRdCzWv98BFCUzG9qgwDGTa8I8eFn/p5HUSJJjz01sKN7H3vkMJTcj2pi4NZtvvjR0WgOrjcxElmvPSWgo4s/e9QglPyfalLQ1o3O6LHBeB6uJxECac9NBYCjq097tACVHL9aMsDmrd7okbGIPr4XAQKJ30z1YJO7b3uT8JU8z1oSoObN7thxoZhezfbg8pn/XNVAk9uPi4PQlUzfWfKQ9u3+yFGRqH7d5sDiqh9cxTCT+597Y7CVbP9J0oEHDh64MYG4nu3WoOLKP1y1EJQLv3tDoKWND0nCYQceLqgRcci+7caA0tpfbJTwlCvfezOApa0vOaJRFz4+qAFh2N79tmDS6m9shNCUO+97E3ClvT85gkEnXk6X8WHo/w2mQMMKj2xkwJRcD3rzULXdTyliMSd+XofRUfkPDYYwwxqvfFSglHwfetNAtf1vKUIhN55ud7FCGS8ddhCzOs98NICEjD96wzC2HX8ZIhFHvn5nkTIpTy1l8LNK33wUcJSsX3qjEMY9jwkB8VfejldxIjlvLUXQs1r/fARQlMxvaoMAxk2vCPHhZ/6eR1EiSY89NbCjex975DCU3I9qYuDWbb740dFoDq43MRJZrz0loKOLP3vUIJT8n2pS0NaNzuixwXgericRAmnPTQWAo6tPe7QAlRy/WjLA5q3e6JGxiD6+FwECid9M9WCTu297k/CVPM9aEqDmze7YcaGYXs324PKZ/1zVQJPbj4uD0JVM31nykPbt/shRkah+3ebA4qofXMUwk/ufe2OwlWz/SdKBBw4euDGBuJ7t1qDiyj9ctRCUC797Q6CljQ9JwmEHHi6oEXHIvu3GgNLaX2yU8JQr33szgKWtLzmiURc+PqgBYdje/bZg0upvbITQlDvvexNwpb0/OYJBJ15Ol/Fh6P8NpkDDCo9sZMCUXA9681C13U8pYjEnfl6H0VH5Dw2GMMMar3xUoJR8H3rTQLX9bylCITeebnexQhkvHXYQszrPfDSAhIw/esMwth1/GSIRR75+Z5EyKU8tZfCzSt98FHCUrF96oxDGPY8JAfFX3o5XcSI5by1F0LNa/3wEUJTMb2qDAMZNrwjx4Wf+nkdRIkmPPTWwo3sfe+QwlNyPamLg1m2++NHRaA6uNzESWa89JaCjiz971CCU/J9qUtDWjc7oscF4Hq4nEQJpz00FgKOrT3u0AJUcv1oywOat3uiRsYg+vhcBAonfTPVgk7tve5PwlTzPWhKg5s3u2HGhmF7N9uDymf9c1UCT24+Lg9CVTN9Z8pD27f7IUZGoft3mwOKqH1zFMJP7n3tjsJVs/0nSgQcOHrgxgbie7dag4so/XLUQlAu/e0OgpY0PScJhBx4uqBFxyL7txoDS2l9slPCUK997M4ClrS85olEXPj6oAWHY3v22YNLqb2yE0JQ773sTcKW9PzmCQSdeTpfxYej/DaZAwwqPbGTAlFwPevNQtd1PKWIxJ35eh9FR+Q8NhjDDGq98VKCUfB9600C1/W8pQiE3nm53sUIZLx12ELM6z3w0gISMP3rDMLYdfxkiEUe+fmeRMilPLWXws0rffBRwlKxfeqMQxj2PCQHxV96OV3EiOW8tRdCzWv98BFCUzG9qgwDGTa8I8eFn/p5HUSJJjz01sKN7H3vkMJTcj2pi4NZtvvjR0WgOrjcxElmvPSWgo4s/e9QglPyfalLQ1o3O6LHBeB6uJxECac9NBYCjq097tACVHL9aMsDmrd7okbGIPr4XAQKJ30z1YJO7b3uT8JU8z1oSoObN7thxoZhezfbg8pn/XNVAk9uPi4PQlUzfWfKQ9u3+yFGRqH7d5sDiqh9cxTCT+597Y7CVbP9J0oEHDh64MYG4nu3WoOLKP1y1EJQLv3tDoKWND0nCYQceLqgRcci+7caA0tpfbJTwlCvfezOApa0vOaJRFz4+qAFh2N79tmDS6m9shNCUO+97E3ClvT85gkEnXk6X8WHo/w2mQMMKj2xkwJRcD3rzULXdTyliMSd+XofRUfkPDYYwwxqvfFSglHwfetNAtf1vKUIhN55ud7FCGS8ddhCzOs98NICEjD96wzC2HX8ZIhFHvn5nkTIpTy1l8LNK33wUcJSsX3qjEMY9jwkB8VfejldxIjlvLUXQs1r/fARQlMxvaoMAxk2vCPHhZ/6eR1EiSY89NbCjex975DCU3I9qYuDWbb740dFoDq43MRJZrz0loKOLP3vUIJT8n2pS0NaNzuixwXgericRAmnPTQWAo6tPe7QAlRy/WjLA5q3e6JGxiD6+FwECid9M9WCTu297k/CVPM9aEqgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOgsbY7ny7KxUFA5HneX1xnEkCS6A0vfcjzoLG2O58uysVBQOR53l9cZxJAkugNL33I86CxtjufLsrFQUDked5fXGcSQJLoDS99yPOoCAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIA="></audio>
+
+<!-- GROUP CALL MEMBER PICKER MODAL -->
+<div id="groupCallModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="row" style="margin-bottom:10px;">
+      <h3 style="margin:0;">👥 Group Wi-Fi Call</h3>
+      <button class="btn btn-outline btn-sm" onclick="toggleSelectAllGroup()">Select All</button>
+    </div>
+    <p style="margin-bottom:10px;">Jin-jin family members ko ek saath call karna hai unhe select karein:</p>
+    <div id="groupMemberPicker" style="max-height:220px;overflow-y:auto;margin-bottom:12px;"></div>
+    <div class="btn-row" style="margin-bottom:8px;">
+      <button class="btn btn-primary" onclick="startGroupCall('voice')">🎙️ Voice Call</button>
+      <button class="btn btn-purple" onclick="startGroupCall('video')">📹 Video Call</button>
+    </div>
+    <button class="btn btn-outline" style="width:100%;" onclick="closeGroupCallModal()">Cancel</button>
+  </div>
 </div>
 
 <!-- DELETE MEMBER CONFIRMATION MODAL -->
@@ -898,37 +979,51 @@ function playTonePulse(freq, durMs, vol) {
   } catch (e) {}
 }
 
+let sirenAutoStop = null;
 function startWebSiren() {
   stopWebSiren();
+  try {
+    const el = document.getElementById('sirenAudio');
+    if (el) {
+      el.currentTime = 0;
+      el.volume = 1.0;
+      el.muted = false;
+      el.play().catch(() => {});
+    }
+  } catch (e) {}
+  // Also vibrate & play WebAudio pulse as backup
   let high = true;
   const tick = () => {
-    playTonePulse(high ? 1320 : 880, 420, 1.0);
+    playTonePulse(high ? 1320 : 880, 380, 1.0);
     if (navigator.vibrate) navigator.vibrate([350, 150]);
     high = !high;
   };
   tick();
   sirenInterval = setInterval(tick, 480);
-  setTimeout(stopWebSiren, 30000);
+  sirenAutoStop = setTimeout(stopWebSiren, 30000);
 }
 
 function stopWebSiren() {
+  if (sirenAutoStop) { clearTimeout(sirenAutoStop); sirenAutoStop = null; }
   if (sirenInterval) { clearInterval(sirenInterval); sirenInterval = null; }
+  try {
+    const el = document.getElementById('sirenAudio');
+    if (el) { el.pause(); el.currentTime = 0; }
+  } catch (e) {}
   if (navigator.vibrate) navigator.vibrate(0);
 }
 
+// Incoming call uses gentle vibration only (ZERO pickup beep sound!)
 function startCallRingtone() {
   stopCallRingtone();
-  const ring = () => {
-    playTonePulse(520, 260, 0.35);
-    setTimeout(() => playTonePulse(660, 260, 0.35), 320);
-    if (navigator.vibrate) navigator.vibrate([400, 300]);
-  };
-  ring();
-  callRingInterval = setInterval(ring, 1800);
+  const vib = () => { if (navigator.vibrate) navigator.vibrate([350, 350]); };
+  vib();
+  callRingInterval = setInterval(vib, 1600);
 }
 
 function stopCallRingtone() {
   if (callRingInterval) { clearInterval(callRingInterval); callRingInterval = null; }
+  if (navigator.vibrate) navigator.vibrate(0);
 }
 
 async function refreshAllNow() {
@@ -1286,6 +1381,12 @@ async function startWebRtcCall(calleeId, calleeName, type) {
     pc.ontrack = (e) => {
       remoteVideo.srcObject = e.streams[0];
       remoteVideo.muted = false;
+      if (activeCallType === 'video') {
+        remoteVideo.classList.add('live');
+        document.getElementById('voiceAvatar').classList.add('hidden');
+      } else {
+        remoteVideo.classList.remove('live');
+      }
       remoteVideo.play().catch(() => {});
     };
 
@@ -1316,11 +1417,219 @@ async function startWebRtcCall(calleeId, calleeName, type) {
   }
 }
 
+// ================= MULTI-MEMBER GROUP CALL (MESH WEBRTC) =================
+let isGroupCall = false;
+let groupPeers = {}; // peerId -> RTCPeerConnection
+let groupAppliedCand = {}; // peerId -> Set
+
+function openGroupCallModal() {
+  const others = Object.values(membersData).filter(m => m.id !== config.memberId);
+  const box = document.getElementById('groupMemberPicker');
+  if (!others.length) {
+    showToast('Abhi koi aur family member online/added nahi hai');
+    return;
+  }
+  box.innerHTML = others.map(m => `
+    <label class="gc-member-row">
+      <div><strong>${escapeHtml(m.name || 'Member')}</strong> <span class="role-badge">${escapeHtml(m.role || 'Family')}</span></div>
+      <input type="checkbox" class="gc-chk" value="${escapeAttr(m.id)}" data-name="${escapeAttr(m.name || 'Member')}" checked style="width:20px;height:20px;" />
+    </label>
+  `).join('');
+  document.getElementById('groupCallModal').classList.remove('hidden');
+}
+
+function closeGroupCallModal() {
+  document.getElementById('groupCallModal').classList.add('hidden');
+}
+
+function toggleSelectAllGroup() {
+  const chks = Array.from(document.querySelectorAll('.gc-chk'));
+  const allChecked = chks.every(c => c.checked);
+  chks.forEach(c => { c.checked = !allChecked; });
+}
+
+async function startGroupCall(type) {
+  const selected = Array.from(document.querySelectorAll('.gc-chk:checked')).map(c => ({ id: c.value, name: c.getAttribute('data-name') }));
+  if (!selected.length) { showToast('Kam se kam 1 family member select karein'); return; }
+  closeGroupCallModal();
+  if (selected.length === 1) {
+    startWebRtcCall(selected[0].id, selected[0].name, type);
+    return;
+  }
+  if (!ensureMediaPermReady()) return;
+  try {
+    isSpeakerOn = true;
+    isGroupCall = true;
+    activeCallType = type;
+    currentFacingMode = 'user';
+    isCamOff = false;
+    if (hasAndroid && AndroidBridge.setCallAudioMode) AndroidBridge.setCallAudioMode(true, true);
+    localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' ? { facingMode: 'user' } : false });
+
+    currentCallId = 'gcall_' + Date.now();
+    isCaller = true;
+    groupPeers = {};
+    groupAppliedCand = {};
+
+    showGroupCallOverlay(`Group ${type === 'video' ? 'Video' : 'Voice'} Call`, `Calling ${selected.length} members...`);
+    addOrUpdateGroupTile('self', config.memberName + ' (You)', localStream, true);
+
+    const invitedMap = {};
+    selected.forEach(s => { invitedMap[s.id] = s.name; });
+    const participants = {};
+    participants[config.memberId] = { id: config.memberId, name: config.memberName, joinedAt: Date.now() };
+
+    await fetch(`${config.firebaseUrl}/families/${config.familyCode}/activeCall.json`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        callId: currentCallId, isGroup: true, type, status: 'ringing',
+        callerId: config.memberId, callerName: config.memberName,
+        invited: invitedMap, participants, timestamp: Date.now()
+      })
+    });
+  } catch (e) {
+    showToast('Group call error: ' + (e.message || 'Check Mic/Camera'));
+    cleanupCallUi();
+  }
+}
+
+function showGroupCallOverlay(title, statusText) {
+  document.getElementById('callTitle').textContent = title;
+  document.getElementById('callStatus').textContent = statusText;
+  document.getElementById('remoteVideo').classList.add('hidden');
+  document.getElementById('localVideo').classList.add('hidden');
+  document.getElementById('voiceAvatar').classList.add('hidden');
+  const grid = document.getElementById('groupGrid');
+  grid.innerHTML = '';
+  grid.classList.remove('hidden');
+  document.getElementById('flipCamBtn').classList.toggle('hidden', activeCallType !== 'video');
+  document.getElementById('camToggleBtn').classList.toggle('hidden', activeCallType !== 'video');
+  document.getElementById('incomingControls').classList.add('hidden');
+  document.getElementById('activeCallControls').classList.remove('hidden');
+  document.getElementById('callOverlay').classList.remove('hidden');
+}
+
+function addOrUpdateGroupTile(id, name, stream, muted) {
+  const grid = document.getElementById('groupGrid');
+  let tile = document.getElementById('gtile_' + id);
+  if (!tile) {
+    tile = document.createElement('div');
+    tile.id = 'gtile_' + id;
+    tile.className = 'group-tile';
+    grid.appendChild(tile);
+  }
+  if (activeCallType === 'video' && stream) {
+    tile.innerHTML = `<video autoplay playsinline poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" ${muted ? 'muted' : ''}></video><div class="group-tile-name">${escapeHtml(name)}</div>`;
+    const v = tile.querySelector('video');
+    v.srcObject = stream;
+    v.play().catch(() => {});
+  } else {
+    const ini = (name || 'F').split(' ').map(s => s[0]).join('').toUpperCase().slice(0, 2);
+    tile.innerHTML = `<div class="wa-avatar" style="width:66px;height:66px;font-size:24px;margin-bottom:6px;box-shadow:none;">${escapeHtml(ini)}</div><div class="group-tile-name">${escapeHtml(name)}</div>${stream && !muted ? '<audio autoplay playsinline></audio>' : ''}`;
+    const a = tile.querySelector('audio');
+    if (a && stream) { a.srcObject = stream; a.play().catch(() => {}); }
+  }
+}
+
+function pairKey(a, b) { return a < b ? `${a}__${b}` : `${b}__${a}`; }
+
+async function syncGroupMesh() {
+  if (!isGroupCall || !activeCallData || activeCallData.callId !== currentCallId || !localStream) return;
+  const parts = activeCallData.participants || {};
+  const signals = activeCallData.signals || {};
+  const otherIds = Object.keys(parts).filter(id => id !== config.memberId);
+
+  if (otherIds.length > 0 && !callTimerInterval) startCallTimer();
+
+  for (const peerId of otherIds) {
+    const peerName = (parts[peerId] && parts[peerId].name) || 'Member';
+    const pk = pairKey(config.memberId, peerId);
+    const sig = signals[pk] || {};
+    const amInitiator = config.memberId < peerId;
+
+    if (!groupPeers[peerId]) {
+      const peer = new RTCPeerConnection(RTC_CONFIG);
+      groupPeers[peerId] = peer;
+      groupAppliedCand[peerId] = new Set();
+      localStream.getTracks().forEach(t => peer.addTrack(t, localStream));
+      peer.ontrack = (e) => { addOrUpdateGroupTile(peerId, peerName, e.streams[0], false); };
+      peer.onicecandidate = async (e) => {
+        if (!e.candidate || !currentCallId) return;
+        const side = amInitiator ? 'candA' : 'candB';
+        const cid = 'c_' + Date.now() + '_' + Math.floor(Math.random() * 9999);
+        fetch(`${config.firebaseUrl}/families/${config.familyCode}/activeCall/signals/${pk}/${side}/${cid}.json`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(e.candidate.toJSON())
+        }).catch(() => {});
+      };
+
+      if (amInitiator) {
+        const offer = await peer.createOffer();
+        await peer.setLocalDescription(offer);
+        await fetch(`${config.firebaseUrl}/families/${config.familyCode}/activeCall/signals/${pk}.json`, {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ offer: peer.localDescription.toJSON() })
+        });
+      }
+    }
+
+    const peer = groupPeers[peerId];
+    if (!amInitiator && sig.offer && !peer.currentRemoteDescription) {
+      await peer.setRemoteDescription(new RTCSessionDescription(sig.offer));
+      const ans = await peer.createAnswer();
+      await peer.setLocalDescription(ans);
+      await fetch(`${config.firebaseUrl}/families/${config.familyCode}/activeCall/signals/${pk}.json`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ answer: peer.localDescription.toJSON() })
+      });
+    } else if (amInitiator && sig.answer && !peer.currentRemoteDescription) {
+      await peer.setRemoteDescription(new RTCSessionDescription(sig.answer));
+    }
+
+    if (peer.currentRemoteDescription) {
+      const remoteCandMap = amInitiator ? sig.candB : sig.candA;
+      if (remoteCandMap) {
+        for (const [k, c] of Object.entries(remoteCandMap)) {
+          if (!c || groupAppliedCand[peerId].has(k)) continue;
+          groupAppliedCand[peerId].add(k);
+          peer.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+        }
+      }
+    }
+  }
+}
+
 function handleCallSignaling() {
   if (!activeCallData) return;
   const age = Date.now() - (activeCallData.timestamp || 0);
 
-  if (!currentCallId && activeCallData.status === 'ringing' && activeCallData.calleeId === config.memberId && age < 75000) {
+  // Incoming GROUP call
+  if (!currentCallId && activeCallData.isGroup && activeCallData.status !== 'ended' && activeCallData.invited && activeCallData.invited[config.memberId] && age < 120000) {
+    currentCallId = activeCallData.callId;
+    isGroupCall = true;
+    isCaller = false;
+    activeCallType = activeCallData.type || 'voice';
+    document.getElementById('callTitle').textContent = `Group ${activeCallType === 'video' ? 'Video' : 'Voice'} Call`;
+    document.getElementById('callStatus').textContent = `${activeCallData.callerName} invited you to a group call`;
+    document.getElementById('waAvatarInitials').textContent = '👥';
+    document.getElementById('groupGrid').classList.add('hidden');
+    document.getElementById('remoteVideo').classList.add('hidden');
+    document.getElementById('voiceAvatar').classList.remove('hidden');
+    document.getElementById('localVideo').classList.add('hidden');
+    document.getElementById('incomingControls').classList.remove('hidden');
+    document.getElementById('activeCallControls').classList.add('hidden');
+    document.getElementById('callOverlay').classList.remove('hidden');
+    startCallRingtone();
+    return;
+  }
+
+  if (isGroupCall && currentCallId && activeCallData.callId === currentCallId) {
+    if (activeCallData.status === 'ended') { showToast('Group call ended'); cleanupCallUi(); return; }
+    if (localStream) syncGroupMesh();
+    return;
+  }
+
+  // Incoming 1-to-1 call
+  if (!currentCallId && !activeCallData.isGroup && activeCallData.status === 'ringing' && activeCallData.calleeId === config.memberId && age < 75000) {
     currentCallId = activeCallData.callId;
     isCaller = false;
     document.getElementById('callTitle').textContent = activeCallData.callerName || 'Family Member';
@@ -1362,7 +1671,38 @@ function handleCallSignaling() {
 }
 
 async function acceptIncomingCall() {
-  if (!activeCallData || !activeCallData.offer) return;
+  stopCallRingtone();
+  if (!activeCallData) return;
+  if (activeCallData.isGroup) {
+    if (!ensureMediaPermReady()) return;
+    try {
+      isSpeakerOn = true;
+      isGroupCall = true;
+      activeCallType = activeCallData.type || 'voice';
+      currentFacingMode = 'user';
+      isCamOff = false;
+      if (hasAndroid && AndroidBridge.setCallAudioMode) AndroidBridge.setCallAudioMode(true, true);
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: activeCallType === 'video' ? { facingMode: 'user' } : false });
+      groupPeers = {};
+      groupAppliedCand = {};
+      showGroupCallOverlay(`Group ${activeCallType === 'video' ? 'Video' : 'Voice'} Call`, 'Joining group...');
+      addOrUpdateGroupTile('self', config.memberName + ' (You)', localStream, true);
+      await fetch(`${config.firebaseUrl}/families/${config.familyCode}/activeCall/participants/${config.memberId}.json`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: config.memberId, name: config.memberName, joinedAt: Date.now() })
+      });
+      await fetch(`${config.firebaseUrl}/families/${config.familyCode}/activeCall.json`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'connected' })
+      });
+      refreshAll(false);
+    } catch (e) {
+      showToast('Could not join group call');
+      cleanupCallUi();
+    }
+    return;
+  }
+  if (!activeCallData.offer) return;
   if (!ensureMediaPermReady()) return;
   try {
     isSpeakerOn = true;
@@ -1394,6 +1734,12 @@ async function acceptIncomingCall() {
     pc.ontrack = (e) => {
       remoteVideo.srcObject = e.streams[0];
       remoteVideo.muted = false;
+      if (activeCallType === 'video') {
+        remoteVideo.classList.add('live');
+        document.getElementById('voiceAvatar').classList.add('hidden');
+      } else {
+        remoteVideo.classList.remove('live');
+      }
       remoteVideo.play().catch(() => {});
     };
 
@@ -1447,7 +1793,7 @@ function toggleCamera() {
 }
 
 async function flipCamera() {
-  if (!localStream || !pc || activeCallType !== 'video') return;
+  if (!localStream || (!pc && !isGroupCall) || activeCallType !== 'video') return;
   try {
     currentFacingMode = currentFacingMode === 'user' ? 'environment' : 'user';
     const newStream = await navigator.mediaDevices.getUserMedia({
@@ -1458,12 +1804,15 @@ async function flipCamera() {
     const newVideoTrack = newStream.getVideoTracks()[0];
     if (!newVideoTrack) return;
 
-    const sender = pc.getSenders().find(s => s.track && s.track.kind === 'video');
-    if (sender) await sender.replaceTrack(newVideoTrack);
-
+    const peersToUpdate = isGroupCall ? Object.values(groupPeers) : (pc ? [pc] : []);
+    for (const p of peersToUpdate) {
+      const sender = p.getSenders().find(s => s.track && s.track.kind === 'video');
+      if (sender) await sender.replaceTrack(newVideoTrack);
+    }
     localStream.getVideoTracks().forEach(t => { t.stop(); localStream.removeTrack(t); });
     localStream.addTrack(newVideoTrack);
-    document.getElementById('localVideo').srcObject = localStream;
+    if (isGroupCall) addOrUpdateGroupTile('self', config.memberName + ' (You)', localStream, true);
+    else document.getElementById('localVideo').srcObject = localStream;
     showToast(currentFacingMode === 'environment' ? 'Back Camera ON' : 'Front Camera ON');
   } catch (e) {
     showToast('Camera flip not supported on this device');
@@ -1494,13 +1843,21 @@ function cleanupCallUi() {
   if (callTimerInterval) { clearInterval(callTimerInterval); callTimerInterval = null; }
   if (hasAndroid && AndroidBridge.setCallAudioMode) AndroidBridge.setCallAudioMode(false, false);
   if (pc) { try { pc.close(); } catch (e) {} pc = null; }
+  for (const p of Object.values(groupPeers)) { try { p.close(); } catch (e) {} }
+  groupPeers = {};
+  groupAppliedCand = {};
+  isGroupCall = false;
   if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
   addedCandidateKeys = new Set();
   currentCallId = null;
   isCaller = false;
   isMuted = false;
   document.getElementById('remoteVideo').srcObject = null;
+  document.getElementById('remoteVideo').classList.remove('live');
+  document.getElementById('remoteVideo').classList.remove('hidden');
   document.getElementById('localVideo').srcObject = null;
+  document.getElementById('groupGrid').innerHTML = '';
+  document.getElementById('groupGrid').classList.add('hidden');
   document.getElementById('callOverlay').classList.add('hidden');
 }
 
